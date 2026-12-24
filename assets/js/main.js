@@ -62,12 +62,21 @@
     counters.forEach(function (el) { animateCount(el); });
   }
 
-  /* ---------- FAQ 折叠 ---------- */
+  /* ---------- FAQ 折叠（同一时间仅展开一条） ---------- */
   document.querySelectorAll('.faq-q').forEach(function (q) {
     q.addEventListener('click', function () {
       var item = q.parentElement;
       var a = item.querySelector('.faq-a');
-      var isOpen = item.classList.toggle('open');
+      var isOpen = !item.classList.contains('open');
+      if (isOpen) {
+        document.querySelectorAll('.faq-item.open').forEach(function (other) {
+          if (other === item) return;
+          other.classList.remove('open');
+          var oa = other.querySelector('.faq-a');
+          if (oa) oa.style.maxHeight = '0';
+        });
+      }
+      item.classList.toggle('open', isOpen);
       a.style.maxHeight = isOpen ? a.scrollHeight + 'px' : '0';
     });
   });
@@ -161,5 +170,78 @@
   var printBtn = document.getElementById('printBtn');
   if (printBtn) {
     printBtn.addEventListener('click', function () { window.print(); });
+  }
+
+  /* ---------- 二级跳转条：当前项高亮 ---------- */
+  var subnav = document.querySelector('.subnav');
+  if (subnav) {
+    var subLinks = Array.prototype.slice.call(subnav.querySelectorAll('a[href^="#"]'));
+    var spyTargets = subLinks.map(function (link) {
+      return { link: link, el: document.getElementById(link.getAttribute('href').slice(1)) };
+    }).filter(function (item) { return !!item.el; });
+    if (spyTargets.length) {
+      var headerEl = document.querySelector('.site-header');
+      var subnavWrap = subnav.closest('.subnav-wrap');
+      var setActiveLink = function () {
+        var headerH = headerEl ? headerEl.offsetHeight : 72;
+        var wrapH = subnavWrap ? subnavWrap.offsetHeight : 0;
+        var offset = headerH + wrapH + 28;
+        var current = spyTargets[0];
+        var bestTop = -Infinity;
+        spyTargets.forEach(function (item) {
+          var top = item.el.getBoundingClientRect().top;
+          if (top <= offset && top >= bestTop) {
+            bestTop = top;
+            current = item;
+          }
+        });
+        spyTargets.forEach(function (item) {
+          item.link.classList.toggle('active', item === current);
+        });
+      };
+      var spyTicking = false;
+      var onSpyScroll = function () {
+        if (spyTicking) return;
+        spyTicking = true;
+        requestAnimationFrame(function () {
+          setActiveLink();
+          spyTicking = false;
+        });
+      };
+      window.addEventListener('scroll', onSpyScroll, { passive: true });
+      window.addEventListener('resize', onSpyScroll);
+      setActiveLink();
+    }
+  }
+
+  /* ---------- contact.html：?topic= 预选需求类型 ---------- */
+  var needSelect = document.getElementById('need');
+  if (needSelect) {
+    var topicMap = {
+      statistics: '统计分析与结果报告',
+      paper: '论文撰写与编辑支持',
+      bundle: '统计分析与结果报告',
+      subgroup: '亚组数据挖掘与论文发表',
+      cohort: '科室专病队列包',
+      specialty: '专病库建设 / 数据治理',
+      rwe: '真实世界研究（RWE）',
+      registry: '统计编程（SDTM / ADaM / TFL）',
+      iit: '统计分析与结果报告'
+    };
+    var topic = '';
+    try {
+      topic = new URLSearchParams(window.location.search).get('topic') || '';
+    } catch (e) {
+      topic = '';
+    }
+    var wanted = topicMap[topic];
+    if (wanted) {
+      for (var ni = 0; ni < needSelect.options.length; ni++) {
+        if (needSelect.options[ni].textContent.trim() === wanted) {
+          needSelect.selectedIndex = ni;
+          break;
+        }
+      }
+    }
   }
 })();
